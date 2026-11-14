@@ -10,7 +10,7 @@
 set -e
 cd "$(dirname "$0")"
 
-CLOUDFLARE_API_TOKEN="$(security find-generic-password -s cloudflare_api_token -w)"
+CLOUDFLARE_API_TOKEN="$(security find-generic-password -s cloudflare_api_token -a hyu-jacket -w)"
 CLOUDFLARE_ACCOUNT_ID=f2a11d44ffa14685ff1a313152882251
 export CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID
 
