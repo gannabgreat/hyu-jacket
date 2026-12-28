@@ -36,8 +36,8 @@ var HEADERS = ['접수시각', 'id', '이니셜', '국기코드', '국가', '사
 // What an order costs. The page shows the same numbers; keep them in step.
 // Round 2 has no fixed jacket price yet: it lands between these two depending on
 // how many people join, and is emailed once the order goes ahead.
-var BASE_MIN = 60000;
-var BASE_MAX = 70000;
+var BASE_MIN = 70000;
+var BASE_MAX = 80000;
 // Round 1 price. Only the round-1 receipt mails below (receiptEn/receiptZh) use it;
 // set it to the final round-2 price before sending receipts for round 2.
 var BASE_PRICE = 65000;
@@ -345,7 +345,7 @@ function receiptZh(row, cost, delivered, trad) {
    받아도 이번 차수에 넣을 수 없어서, 접수 확인 대신 마감 안내를 보낸다.
    시트에는 그대로 기록된다 — 2차를 열 때 이 사람들에게 먼저 연락하려는 것이다.
    2차를 열면 이 값을 false 로 되돌리면 원래 접수 메일이 다시 나간다. */
-var ORDERS_CLOSED = false;
+var ORDERS_CLOSED = true;
 
 /* Round 2 (2026-11-05): the order only goes ahead once 8 people have signed up,
    and nobody pays before that. Sign-ups get a "you're on the list" mail with the
@@ -418,11 +418,11 @@ function closedBody_(zh) {
     return [
       '你好，',
       '',
-      '感谢你的申请。很抱歉——这次团购已经截止了。名单已经在 2026年9月18日 送到工厂，制作已经开始，所以没办法再把你的外套加进这一批。',
+      '感谢你的申请。目前暂停报名。下一轮团购将于 2027年3月 开放。',
       '',
       '你不需要支付任何费用，我们也不会向你收款。',
       '',
-      '如果之后开第二次团购，我们会第一时间给你发邮件，让你比其他人先报名。你的申请我们已经留着了。',
+      '开放时我们会给你发邮件。你的申请我们已经留着了。',
       '',
       '我们的网站：https://hyu-jacket.pages.dev',
       '',
@@ -432,11 +432,11 @@ function closedBody_(zh) {
   return [
     'Hi,',
     '',
-    'Thank you for signing up. I am sorry to say the group order has already closed - the list went to the factory on 18 September 2026 and production has started, so your jacket cannot be added to this round.',
+    'Thank you for signing up. Sign-ups are closed for now. The next group order opens in March 2027.',
     '',
     'Nothing is owed and nothing will be charged.',
     '',
-    'If we run a second round, we will email you first so you can join before anyone else. Your entry is kept on the list.',
+    'We will email you when it opens. Your entry is kept on the list.',
     '',
     'Our website: https://hyu-jacket.pages.dev',
     '',
