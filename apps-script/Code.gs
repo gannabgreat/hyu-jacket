@@ -34,13 +34,11 @@ var HEADERS = ['접수시각', 'id', '이니셜', '국기코드', '국가', '사
                '유입페이지', '수정횟수'];
 
 // What an order costs. The page shows the same numbers; keep them in step.
-// Round 2 has no fixed jacket price yet: it lands between these two depending on
-// how many people join, and is emailed once the order goes ahead.
-var BASE_MIN = 70000;
-var BASE_MAX = 80000;
-// Round 1 price. Only the round-1 receipt mails below (receiptEn/receiptZh) use it;
-// set it to the final round-2 price before sending receipts for round 2.
-var BASE_PRICE = 65000;
+// Winter round (2026-12-29): one fixed jacket price. MIN and MAX stay so a range can
+// come back later; when they are equal, wonRange() prints a single amount.
+var BASE_PRICE = 70000;
+var BASE_MIN = BASE_PRICE;
+var BASE_MAX = BASE_PRICE;
 var FLAG_FEE   = 5000;   // only when a flag is actually chosen
 var SHIP_FEE   = 3000;   // only when they want it delivered
 // The two biggest sizes take more fabric and the factory charges for it.
@@ -63,6 +61,7 @@ function orderTotal(countryCode, delivery, size) {
 }
 
 function wonRange(cost) {
+  if (cost.min === cost.max) return won(cost.max);
   return won(cost.min).replace(' KRW', '') + ' - ' + won(cost.max);
 }
 
@@ -345,7 +344,7 @@ function receiptZh(row, cost, delivered, trad) {
    받아도 이번 차수에 넣을 수 없어서, 접수 확인 대신 마감 안내를 보낸다.
    시트에는 그대로 기록된다 — 2차를 열 때 이 사람들에게 먼저 연락하려는 것이다.
    2차를 열면 이 값을 false 로 되돌리면 원래 접수 메일이 다시 나간다. */
-var ORDERS_CLOSED = true;
+var ORDERS_CLOSED = false;
 
 /* Round 2 (2026-11-05): the order only goes ahead once 8 people have signed up,
    and nobody pays before that. Sign-ups get a "you're on the list" mail with the
@@ -359,10 +358,10 @@ function waitingBody_(row, cost, delivered, zh) {
     return [
       '你好' + (row[2] ? ' ' + row[2] : '') + '，',
       '',
-      '感谢报名汉阳大学棒球外套第二次团购，你的申请已经登记。',
+      '感谢报名汉阳大学棒球外套冬季团购，你的申请已经登记。',
       '',
       '这次团购满 8 人才会开团。现在不需要付款。',
-      '人数满 8 人后，我们会把最终价格和汇款账户发邮件给你。满 8 人之后也会继续接受报名。',
+      '人数满 8 人后，我们会把汇款账户发邮件给你。满 8 人之后也会继续接受报名。',
       '',
       '你的选择',
       '  尺码     : ' + size,
@@ -370,10 +369,10 @@ function waitingBody_(row, cost, delivered, zh) {
       '  袖子文字 : ' + (row[2] || '(无)'),
       '  领取方式 : ' + (delivered ? '寄到你的地址 (+' + won(cost.ship) + ')' : '校内领取（免费）'),
       '',
-      '  外套价格 : 60,000 - 70,000 KRW（按最终人数决定）',
-      '  预计合计 : ' + wonRange(cost),
+      '  外套价格 : ' + won(BASE_PRICE),
+      '  合计     : ' + wonRange(cost),
       '',
-      '开团后从下单到领取大约 4-5 周。',
+      '向工厂下单后，制作大约需要 4 周。',
       '',
       '人越快凑齐，越早拿到外套。欢迎把网站分享给想要的朋友：',
       'https://hyu-jacket.pages.dev',
@@ -387,10 +386,10 @@ function waitingBody_(row, cost, delivered, zh) {
   return [
     'Hi' + (row[2] ? ' ' + row[2] : '') + ',',
     '',
-    'Thanks for joining round 2 of the Hanyang varsity jacket group order - you are on the list.',
+    'Thanks for joining the winter round of the Hanyang varsity jacket group order - you are on the list.',
     '',
     'This round goes ahead once 8 people have signed up. There is nothing to pay now.',
-    'When 8 people have joined, we email you the final price and the bank details. We keep taking sign-ups after that too.',
+    'When 8 people have joined, we email you the bank details. We keep taking sign-ups after that too.',
     '',
     'What you signed up for',
     '  Size        : ' + size,
@@ -398,10 +397,10 @@ function waitingBody_(row, cost, delivered, zh) {
     '  Sleeve text : ' + (row[2] || '(none)'),
     '  Getting it  : ' + (delivered ? 'delivery to your address (+' + won(cost.ship) + ')' : 'campus pick-up, free'),
     '',
-    '  Jacket      : 60,000 - 70,000 KRW (final price depends on how many join)',
+    '  Jacket      : ' + won(BASE_PRICE),
     '  Your total  : ' + wonRange(cost),
     '',
-    'Once the order goes ahead, it takes about 4-5 weeks to pick-up.',
+    'Production takes about 4 weeks from the factory order.',
     '',
     'The sooner we reach 8, the sooner you wear it - share the page with friends who want one:',
     'https://hyu-jacket.pages.dev',
@@ -418,11 +417,11 @@ function closedBody_(zh) {
     return [
       '你好，',
       '',
-      '感谢你的申请。目前暂停报名。下一轮团购将于 2027年3月 开放。',
+      '感谢你的申请。本次团购报名已截止。',
       '',
       '你不需要支付任何费用，我们也不会向你收款。',
       '',
-      '开放时我们会给你发邮件。你的申请我们已经留着了。',
+      '下次开放时我们会给你发邮件。你的申请我们已经留着了。',
       '',
       '我们的网站：https://hyu-jacket.pages.dev',
       '',
@@ -432,11 +431,11 @@ function closedBody_(zh) {
   return [
     'Hi,',
     '',
-    'Thank you for signing up. Sign-ups are closed for now. The next group order opens in March 2027.',
+    'Thank you for signing up. Sign-ups for this round are closed.',
     '',
     'Nothing is owed and nothing will be charged.',
     '',
-    'We will email you when it opens. Your entry is kept on the list.',
+    'We will email you when the next round opens. Your entry is kept on the list.',
     '',
     'Our website: https://hyu-jacket.pages.dev',
     '',
@@ -469,8 +468,8 @@ function confirmToApplicant(row, cost, lang) {
     try {
       MailApp.sendEmail({
         to: to,
-        subject: wzh ? '汉阳大学棒球外套第二次团购 - 已登记，满 8 人开团'
-                     : 'Hanyang varsity jacket round 2 - you are on the list',
+        subject: wzh ? '汉阳大学棒球外套冬季团购 - 已登记，满 8 人开团'
+                     : 'Hanyang varsity jacket winter round - you are on the list',
         body: waitingBody_(row, cost, delivered, wzh),
         name: 'Hanyang Varsity Jacket'
       });
