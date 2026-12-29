@@ -1246,7 +1246,7 @@ body{padding-bottom:calc(74px + env(safe-area-inset-bottom))!important}
       consent: f.consent ? "동의" : "", consentTs: new Date().toISOString(),
       size: f.size, email: f.email, payMethod: f.pay, delivery: f.delivery,
       question: f.question, referrer: f.referrer || "",
-      page: location.href, token: SHARED_TOKEN,
+      page: "from=" + SOURCE + " " + location.href, token: SHARED_TOKEN,
       /* which language the page was in, so the receipt mail matches it */
       lang: document.documentElement.getAttribute("data-lang") || document.documentElement.lang || "en"
     };
@@ -1260,6 +1260,35 @@ body{padding-bottom:calc(74px + env(safe-area-inset-bottom))!important}
         return "sent";
       });
   }
+
+  /* ---------- where the visitor came from ----------
+     Links carry ?from=friend|poster|flyer|insta… The first source is remembered on
+     this device, then dropped from the address bar so that a copied address does not
+     pass it on. One anonymous count per browser session goes to the sheet: date and
+     source only. */
+  var SOURCE = (function(){
+    var m = location.search.match(/[?&]from=([A-Za-z0-9_-]{1,20})(?=&|$)/), v = m ? m[1].toLowerCase() : "";
+    try {
+      if (v) localStorage.setItem("hyu-from", v);
+      else v = localStorage.getItem("hyu-from") || "";
+    } catch (e) {}
+    if (m) {
+      try {
+        var q = location.search.slice(1).split("&").filter(function(p){ return p.indexOf("from=") !== 0; }).join("&");
+        history.replaceState(null, "", location.pathname + (q ? "?" + q : "") + location.hash);
+      } catch (e) {}
+    }
+    return v || "direct";
+  })();
+  (function(){
+    if (!SHEET_ENDPOINT || location.hostname !== "hyu-jacket.pages.dev") return;
+    try {
+      if (sessionStorage.getItem("hyu-visit")) return;
+      sessionStorage.setItem("hyu-visit", "1");
+    } catch (e) { return; }
+    fetch(SHEET_ENDPOINT, { method: "POST", keepalive: true, headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ token: SHARED_TOKEN, list: "visit", from: SOURCE }) }).catch(function(){});
+  })();
 
   var artifactCol = null;
   var ready = (window.claude && typeof window.claude.use === "function")
@@ -1437,7 +1466,8 @@ body{padding-bottom:calc(74px + env(safe-area-inset-bottom))!important}
   function shareUrl(){
     var lang = document.documentElement.getAttribute("data-lang") || "en";
     var base = location.origin + location.pathname;
-    return lang === "en" ? base : base + "?lang=" + lang;
+    /* from=friend tells us the visitor came through a shared link */
+    return base + "?from=friend" + (lang === "en" ? "" : "&lang=" + lang);
   }
 
   /* execCommand is deprecated but it is the only path that is guaranteed to

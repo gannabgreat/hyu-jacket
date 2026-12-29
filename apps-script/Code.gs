@@ -92,6 +92,7 @@ function doPost(e) {
 
     if (body.token !== TOKEN) return json({ ok: false, error: 'bad token' });
     if (body.website) return json({ ok: true });                 // honeypot: swallow silently
+    if (body.list === 'visit') return countVisit(body);          // anonymous visit count
     if (body.list === 'hoody') return hoodySignup(body);         // email-only waiting list
     // Consent is the legal basis for holding these entries: no consent, no row.
     if (!body.consent) return json({ ok: false, error: 'consent required' });
@@ -189,6 +190,46 @@ function getSheet() {
     sheet.setFrozenRows(1);
   }
   return sheet;
+}
+
+var VISIT_SHEET   = '유입';
+var VISIT_HEADERS = ['날짜', '어디서', '방문 수'];
+var VISIT_FLOOD   = 120;   // most visits counted per minute
+
+// One row per day and source, nothing about the visitor.
+function countVisit(body) {
+  var from = String(body.from || 'direct').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 20) || 'direct';
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return json({ ok: false, error: 'busy' });
+  try {
+    var cache = CacheService.getScriptCache();
+    var minute = 'visit_' + Math.floor(Date.now() / 60000);
+    var seen = Number(cache.get(minute) || 0);
+    if (seen >= VISIT_FLOOD) return json({ ok: false, error: 'rate limited' });
+    cache.put(minute, String(seen + 1), 120);
+
+    var ss = SpreadsheetApp.openById(SHEET_ID);
+    var sheet = ss.getSheetByName(VISIT_SHEET);
+    if (!sheet) {
+      sheet = ss.insertSheet(VISIT_SHEET, ss.getSheets().length);
+      sheet.getRange('A:B').setNumberFormat('@');
+      sheet.getRange(1, 1, 1, 3).setValues([VISIT_HEADERS]).setFontWeight('bold');
+      sheet.setFrozenRows(1);
+    }
+    var day = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
+    var last = sheet.getLastRow();
+    var rows = last > 1 ? sheet.getRange(2, 1, last - 1, 3).getValues() : [];
+    for (var i = rows.length - 1; i >= 0; i--) {
+      if (String(rows[i][0]) === day && String(rows[i][1]) === from) {
+        sheet.getRange(i + 2, 3).setValue(Number(rows[i][2] || 0) + 1);
+        return json({ ok: true });
+      }
+    }
+    sheet.getRange(last + 1, 1, 1, 3).setValues([[day, from, 1]]);
+    return json({ ok: true });
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function findRow(sheet, id) {
