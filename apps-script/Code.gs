@@ -16,15 +16,15 @@
 // it only drops bots that hit the URL without reading the page first.
 var TOKEN = 'hyu-jacket-2026';
 
-// The spreadsheet this writes to. Addressed by id rather than
-// getActiveSpreadsheet() so the script works standalone as well as bound.
-var SHEET_ID     = '1Pv1dVRG_HAVH3epj4tRk_AdW1c7rGU5Oz1oo5OiIH-4';
-// New sheet from 2026-09-16: the old 'orders' tab keeps the entries taken
-// while this was an interest check, on the old columns. Nothing writes there now.
-// Round 2 from 2026-11-05 writes to its own tab: 'orders2' holds round 1 (plus the
-// people who signed up after it closed), and findRow() matches on the browser id,
-// so sharing the tab would let a round-1 buyer's browser overwrite their old row.
-var SHEET_NAME   = 'round2';
+// The spreadsheet this writes to. Always opened by id: getActiveSpreadsheet()
+// would return whichever sheet the script happens to be bound to.
+// '2026-winter': the winter round's own spreadsheet, from 2026-12-29.
+var SHEET_ID     = '17uLuRvsWovxszdrOGUNvSznyruIgf324d8BLTz1qRlM';
+// '2026-2': rounds 1 and 2 of the autumn term. Only the hoody list still writes there.
+var OLD_SHEET_ID = '1Pv1dVRG_HAVH3epj4tRk_AdW1c7rGU5Oz1oo5OiIH-4';
+// One spreadsheet per round: findRow() matches on the browser id, so sharing a tab
+// would let an earlier buyer's browser overwrite their old row.
+var SHEET_NAME   = 'orders';
 var PER_ID_MS    = 20 * 1000;  // same browser: one write per 20s
 var FLOOD_MAX    = 20;         // everyone together: max writes per minute
 var MAX_LEN      = 300;        // per field, question gets 4x
@@ -150,7 +150,7 @@ function hoodySignup(body) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(15000)) return json({ ok: false, error: 'busy' });
   try {
-    var ss = SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(SHEET_ID);
+    var ss = SpreadsheetApp.openById(OLD_SHEET_ID);
     var sheet = ss.getSheetByName(HOODY_SHEET) || ss.insertSheet(HOODY_SHEET);
     if (sheet.getLastRow() === 0) {
       sheet.appendRow(HOODY_HEADERS);
@@ -175,7 +175,7 @@ function hoodySignup(body) {
 }
 
 function getSheet() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(SHEET_ID);
+  var ss = SpreadsheetApp.openById(SHEET_ID);
   var sheet = ss.getSheetByName(SHEET_NAME) || ss.insertSheet(SHEET_NAME);
   if (sheet.getLastRow() === 0) {
     sheet.appendRow(HEADERS);
