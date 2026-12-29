@@ -31,7 +31,7 @@ var MAX_LEN      = 300;        // per field, question gets 4x
 
 var HEADERS = ['접수시각', 'id', '이니셜', '국기코드', '국가', '사이즈',
                '이메일', '결제수단', '배송', '합계', '질문', '개인정보동의', '동의시각',
-               '유입페이지', '수정횟수'];
+               '유입페이지', '추천인', '수정횟수'];
 
 // What an order costs. The page shows the same numbers; keep them in step.
 // Winter round (2026-12-29): one fixed jacket price. MIN and MAX stay so a range can
@@ -50,6 +50,12 @@ var BANK_CODE   = '004';
 var BANK_SWIFT  = 'CZNBKRSE';   // for transfers sent from outside Korea
 var BANK_ACCOUNT = '94160201367661';
 var BANK_HOLDER = '안현서 (Ahn Hyunseo)';
+
+// Referral discount (2026-12-29), taken off by hand when the bank details go out:
+// 3,000 KRW for the person who names a referrer and 3,000 for the referrer;
+// a referrer with two or more referrals gets 5,000, and nobody gets more than that.
+// The referrer must have signed up this round. The amounts are not published, so the
+// page and the mails only say that there is a discount.
 
 function orderTotal(countryCode, delivery, size) {
   var flag = countryCode && countryCode !== 'NONE' ? FLAG_FEE : 0;
@@ -116,7 +122,7 @@ function doPost(e) {
         clean(body.email), clean(body.payMethod), clean(body.delivery),
         WAITING_FOR_EIGHT ? wonRange(cost) : cost.total,
         clean(body.question, MAX_LEN * 4), clean(body.consent), clean(body.consentTs),
-        clean(body.page), 0
+        clean(body.page), clean(body.referrer), 0
       ];
 
       var at = findRow(sheet, id);
@@ -370,6 +376,7 @@ function waitingBody_(row, cost, delivered, zh) {
       '',
       '  外套价格 : ' + won(BASE_PRICE) + '（含袖子文字）',
       '  合计     : ' + wonRange(cost),
+      row[14] ? '  推荐人   : ' + row[14] + '（确认后，优惠会在发送汇款账户时扣除）' : null,
       '',
       '向工厂下单后，制作大约需要 4 周。',
       '',
@@ -380,7 +387,7 @@ function waitingBody_(row, cost, delivered, zh) {
       '',
       '- 汉阳大学棒球外套团购',
       'wpalskdl03@gmail.com'
-    ].join('\n');
+    ].filter(function (l) { return l !== null; }).join('\n');
   }
   return [
     'Hi' + (row[2] ? ' ' + row[2] : '') + ',',
@@ -398,6 +405,7 @@ function waitingBody_(row, cost, delivered, zh) {
     '',
     '  Jacket      : ' + won(BASE_PRICE) + ' (sleeve text included)',
     '  Your total  : ' + wonRange(cost),
+    row[14] ? '  Referrer    : ' + row[14] + ' (once checked, the discount comes off when we send the bank details)' : null,
     '',
     'Production takes about 4 weeks from the factory order.',
     '',
@@ -408,7 +416,7 @@ function waitingBody_(row, cost, delivered, zh) {
     '',
     'Hanyang Varsity Jacket group order',
     'wpalskdl03@gmail.com'
-  ].join('\n');
+  ].filter(function (l) { return l !== null; }).join('\n');
 }
 
 function closedBody_(zh) {
