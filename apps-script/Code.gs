@@ -3,9 +3,9 @@
  *
  * Receives one order per POST from https://hyu-jacket.pages.dev/
  * (the github.io and netlify.app copies of the page post here too).
- * and writes it to the bound spreadsheet. Nothing here ever reads data back
- * out: there is no doGet, so the deployment URL cannot be used to dump the
- * sheet. Keep the spreadsheet itself private (do NOT turn on link sharing) —
+ * and writes it to the bound spreadsheet. There is no doGet, and the only thing
+ * that reads back is newOrders(): it needs the organiser's private key and never
+ * returns emails, initials, questions or referrers. Keep the spreadsheet itself private (do NOT turn on link sharing) —
  * that is what actually keeps the entries yours only.
  *
  * Setup: Extensions > Apps Script from the sheet, paste this, Deploy > New
@@ -93,6 +93,7 @@ function doPost(e) {
     if (body.token !== TOKEN) return json({ ok: false, error: 'bad token' });
     if (body.website) return json({ ok: true });                 // honeypot: swallow silently
     if (body.list === 'visit') return countVisit(body);          // anonymous visit count
+    if (body.list === 'orders-check') return newOrders(body);    // organiser's sign-up alert
     if (body.list === 'hoody') return hoodySignup(body);         // email-only waiting list
     // Consent is the legal basis for holding these entries: no consent, no row.
     if (!body.consent) return json({ ok: false, error: 'consent required' });
@@ -230,6 +231,28 @@ function countVisit(body) {
   } finally {
     lock.releaseLock();
   }
+}
+
+// For the organiser's Discord alert (a local script polls this every 5 minutes).
+// Only the SHA-256 of the key is here; the key itself stays on the organiser's Mac.
+var NOTIFY_KEY_SHA256 = '4debae1f83e40576adc21a572c71ca293363e7b281728fb416a0e03763308621';
+
+function sha256Hex(s) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8)
+    .map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
+}
+
+function newOrders(body) {
+  if (sha256Hex(String(body.key || '')) !== NOTIFY_KEY_SHA256) return json({ ok: false, error: 'bad key' });
+  var sheet = getSheet();
+  var last = sheet.getLastRow();
+  var rows = last > 1 ? sheet.getRange(2, 1, last - 1, HEADERS.length).getValues() : [];
+  var orders = rows.filter(function (r) { return String(r[1]) !== ''; }).map(function (r) {
+    var from = /^from=([a-z0-9_-]+)/.exec(String(r[13]));
+    return { k: sha256Hex(String(r[1])).slice(0, 16), size: String(r[5]), country: String(r[4]),
+             delivery: String(r[8]), total: String(r[9]), from: from ? from[1] : 'direct' };
+  });
+  return json({ ok: true, count: orders.length, orders: orders });
 }
 
 function findRow(sheet, id) {
